@@ -133,12 +133,13 @@ float getSignedAngleToTargetDeg(const Vec2& currentDir, const Vec2& currentPos, 
     return (cross < 0.0f) ? -unsignedAngleDeg : unsignedAngleDeg;
 }
 
-void turnTowardTarget(Vec2& currentDir, const Vec2& currentPos, const Vec2& targetPos, float turndegrees, float dt) {
+bool turnTowardTarget(Vec2& currentDir, const Vec2& currentPos, const Vec2& targetPos, float turndegrees, float dt) {
     float angleToTarget = getSignedAngleToTargetDeg(currentDir, currentPos, targetPos);
     float maxTurnThisFrame = turndegrees * dt;
     float clampedAngle = std::clamp(angleToTarget, -maxTurnThisFrame, maxTurnThisFrame);
     Vec2 newDir = currentDir.vecRotation(clampedAngle);
     currentDir = newDir.normalize();
+    return std::fabs(angleToTarget) <= maxTurnThisFrame;
 }
 
 int main()
@@ -229,6 +230,7 @@ int main()
 
 		bool Alerted = false;
 		bool wasHitByPlayer = false;
+        bool BeforeAlerted = false;
 		float elapsed = 0.0f;
 		float currentAngle = 0.0f;
 
@@ -263,7 +265,8 @@ int main()
             WINDUP,
             ALERTWINDP,
             ACTIVE,
-            RECOVERY
+            RECOVERY,
+            RETURN
         };
 
 		enum class enemy1MoveState {
@@ -310,6 +313,7 @@ int main()
     Vec2 enemy1StartPos = enemy1.position;
     Vec2 enemy1TurnStartDir = enemy1.facingdir;
     Vec2 enemy1originStartDir = enemy1.facingdir;
+    Vec2 enemy1BeforeAlertedDir = { 0.0f, 0.0f };
     float enemy1walkedDist = 0.0f;
     float enemy1activeTurnDur = 0.0f;
     float enemy1activeTotalAngle = 0.0f;
@@ -443,103 +447,118 @@ int main()
         bool isPlayerAttackable = isPlayerInATKRange && isPlayerInATKFront;
 
         if (!enemy1.Alerted) {
-            if (enemy1State == Enemy1::enemy1State::IDLE) {
-                enemy1stopDur += dt;
-                if (enemy1stopDur >= enemy1stopDurP && enemy1MoveState == Enemy1::enemy1MoveState::P) {
-                    enemy1State = Enemy1::enemy1State::MOVING;
+            if (enemy1State == Enemy1::enemy1State::RETURN) {
+                Vec2 enemy1BAPosTarget = enemy1BeforeAlertedDir + enemy1.position;
+                if (turnTowardTarget(enemy1.facingdir, enemy1.position, enemy1BAPosTarget, turnDegreesPerSecond, dt)) {
+                    enemy1State = Enemy1::enemy1State::IDLE;
                 }
-                else if (enemy1stopDur >= enemy1stopDurP2 && enemy1MoveState == Enemy1::enemy1MoveState::P2) {
-                    enemy1State = Enemy1::enemy1State::MOVING;
-                }
-                else if (enemy1stopDur >= enemy1stopDurP3 && enemy1MoveState == Enemy1::enemy1MoveState::P3) {
-                    enemy1State = Enemy1::enemy1State::MOVING;
-                }
-                else if (enemy1stopDur >= enemy1stopDurP4 && enemy1MoveState == Enemy1::enemy1MoveState::P4) {
-                    enemy1State = Enemy1::enemy1State::MOVING;
-                }
-                else if (enemy1stopDur >= 0.0f && enemy1MoveState == Enemy1::enemy1MoveState::P5) {
-                    enemy1State = Enemy1::enemy1State::MOVING;
-                }
-
             }
 
-            if (enemy1State == Enemy1::enemy1State::MOVING) {
-                Enemy1::enemy1MoveState nextMoveState = Enemy1::enemy1MoveState::P2;
+            else {
+                enemy1.BeforeAlerted = false;
+                if (enemy1State == Enemy1::enemy1State::IDLE) {
+                    enemy1stopDur += dt;
+                    if (enemy1stopDur >= enemy1stopDurP && enemy1MoveState == Enemy1::enemy1MoveState::P) {
+                        enemy1State = Enemy1::enemy1State::MOVING;
+                    }
+                    else if (enemy1stopDur >= enemy1stopDurP2 && enemy1MoveState == Enemy1::enemy1MoveState::P2) {
+                        enemy1State = Enemy1::enemy1State::MOVING;
+                    }
+                    else if (enemy1stopDur >= enemy1stopDurP3 && enemy1MoveState == Enemy1::enemy1MoveState::P3) {
+                        enemy1State = Enemy1::enemy1State::MOVING;
+                    }
+                    else if (enemy1stopDur >= enemy1stopDurP4 && enemy1MoveState == Enemy1::enemy1MoveState::P4) {
+                        enemy1State = Enemy1::enemy1State::MOVING;
+                    }
+                    else if (enemy1stopDur >= 0.0f && enemy1MoveState == Enemy1::enemy1MoveState::P5) {
+                        enemy1State = Enemy1::enemy1State::MOVING;
+                    }
 
-                if (enemy1MoveState == Enemy1::enemy1MoveState::P) {
-                    enemy1activeTargetDist = enemy1targetDistP;
-                    enemy1activeTurnDur = enemy1turnDurP;
-                    enemy1activeTotalAngle = enemy1totalAngleP;
-                    nextMoveState = Enemy1::enemy1MoveState::P2;
-                }
-                else if (enemy1MoveState == Enemy1::enemy1MoveState::P2) {
-                    enemy1activeTargetDist = enemy1targetDistP2;
-                    enemy1activeTurnDur = enemy1turnDurP2;
-                    enemy1activeTotalAngle = enemy1totalAngleP2;
-                    nextMoveState = Enemy1::enemy1MoveState::P3;
-                }
-                else if (enemy1MoveState == Enemy1::enemy1MoveState::P3) {
-                    enemy1activeTargetDist = enemy1targetDistP3;
-                    enemy1activeTurnDur = enemy1turnDurP3;
-                    enemy1activeTotalAngle = enemy1totalAngleP3;
-                    nextMoveState = Enemy1::enemy1MoveState::P4;
-                }
-                else if (enemy1MoveState == Enemy1::enemy1MoveState::P4) {
-                    nextMoveState = Enemy1::enemy1MoveState::P5;
-                    if (!enemy1TurnDone && !enemy1HasTurnStartDir) {
-                        enemy1activeTotalAngle = getSignedAngleToTargetDeg(enemy1.facingdir, enemy1.position, enemy1StartPos);
-
-                        float absAngle = std::fabs(enemy1activeTotalAngle);
-                        enemy1activeTurnDur = (turnDegreesPerSecond > 0.0f) ? (absAngle / turnDegreesPerSecond) : 0.0f;
-                    }
-                    if (enemy1TurnDone && enemy1walkedDist == 0.0f) {
-                        enemy1activeTargetDist = enemy1.position.distanceTo(enemy1StartPos);
-                    }
-                }
-                else if (enemy1MoveState == Enemy1::enemy1MoveState::P5) {
-                    nextMoveState = Enemy1::enemy1MoveState::P;
-                    if (!enemy1TurnDone && !enemy1HasTurnStartDir) {
-                        enemy1activeTotalAngle = getSignedAngleToTargetDeg(enemy1.facingdir, enemy1.position, enemy1.position + enemy1originStartDir);
-
-                        float absAngle = std::fabs(enemy1activeTotalAngle);
-                        enemy1activeTurnDur = (turnDegreesPerSecond > 0.0f) ? (absAngle / turnDegreesPerSecond) : 0.0f;
-                    }
-                    if (enemy1TurnDone && enemy1walkedDist == 0.0f) {
-                        enemy1activeTargetDist = enemy1.position.distanceTo(enemy1StartPos);
-                    }
                 }
 
-                if (!enemy1TurnDone) {
-                    if (!enemy1HasTurnStartDir) {
-                        enemy1.elapsed = 0.0f;
-                        enemy1TurnStartDir = enemy1.facingdir;
-                        enemy1HasTurnStartDir = true;
-                    }
-                    if (enemyTurn(dt, enemy1TurnStartDir, enemy1.facingdir, enemy1.elapsed, enemy1activeTurnDur, enemy1.currentAngle, enemy1activeTotalAngle)) {
-                        enemy1TurnDone = true;
-                        enemy1walkedDist = 0.0f;
-                    }
-                }
+                if (enemy1State == Enemy1::enemy1State::MOVING) {
+                    Enemy1::enemy1MoveState nextMoveState = Enemy1::enemy1MoveState::P2;
 
-                else {
-                    if (enemyMove(enemy1.position, enemy1.facingdir, enemy1.speed, dt, enemy1walkedDist, enemy1activeTargetDist)) {
-                        if (enemy1MoveState == Enemy1::enemy1MoveState::P4) {
-                            enemy1.position = enemy1StartPos;
+                    if (enemy1MoveState == Enemy1::enemy1MoveState::P) {
+                        enemy1activeTargetDist = enemy1targetDistP;
+                        enemy1activeTurnDur = enemy1turnDurP;
+                        enemy1activeTotalAngle = enemy1totalAngleP;
+                        nextMoveState = Enemy1::enemy1MoveState::P2;
+                    }
+                    else if (enemy1MoveState == Enemy1::enemy1MoveState::P2) {
+                        enemy1activeTargetDist = enemy1targetDistP2;
+                        enemy1activeTurnDur = enemy1turnDurP2;
+                        enemy1activeTotalAngle = enemy1totalAngleP2;
+                        nextMoveState = Enemy1::enemy1MoveState::P3;
+                    }
+                    else if (enemy1MoveState == Enemy1::enemy1MoveState::P3) {
+                        enemy1activeTargetDist = enemy1targetDistP3;
+                        enemy1activeTurnDur = enemy1turnDurP3;
+                        enemy1activeTotalAngle = enemy1totalAngleP3;
+                        nextMoveState = Enemy1::enemy1MoveState::P4;
+                    }
+                    else if (enemy1MoveState == Enemy1::enemy1MoveState::P4) {
+                        nextMoveState = Enemy1::enemy1MoveState::P5;
+                        if (!enemy1TurnDone && !enemy1HasTurnStartDir) {
+                            enemy1activeTotalAngle = getSignedAngleToTargetDeg(enemy1.facingdir, enemy1.position, enemy1StartPos);
+
+                            float absAngle = std::fabs(enemy1activeTotalAngle);
+                            enemy1activeTurnDur = (turnDegreesPerSecond > 0.0f) ? (absAngle / turnDegreesPerSecond) : 0.0f;
                         }
-                        enemy1TurnDone = false;
-                        enemy1HasTurnStartDir = false;
-                        enemy1walkedDist = 0.0f;
-                        enemy1activeTargetDist = 0.0f;
-                        enemy1stopDur = 0.0f;
-                        enemy1State = Enemy1::enemy1State::IDLE;
-                        enemy1MoveState = nextMoveState;
+                        if (enemy1TurnDone && enemy1walkedDist == 0.0f) {
+                            enemy1activeTargetDist = enemy1.position.distanceTo(enemy1StartPos);
+                        }
+                    }
+                    else if (enemy1MoveState == Enemy1::enemy1MoveState::P5) {
+                        nextMoveState = Enemy1::enemy1MoveState::P;
+                        if (!enemy1TurnDone && !enemy1HasTurnStartDir) {
+                            enemy1activeTotalAngle = getSignedAngleToTargetDeg(enemy1.facingdir, enemy1.position, enemy1.position + enemy1originStartDir);
+
+                            float absAngle = std::fabs(enemy1activeTotalAngle);
+                            enemy1activeTurnDur = (turnDegreesPerSecond > 0.0f) ? (absAngle / turnDegreesPerSecond) : 0.0f;
+                        }
+                        if (enemy1TurnDone && enemy1walkedDist == 0.0f) {
+                            enemy1activeTargetDist = enemy1.position.distanceTo(enemy1StartPos);
+                        }
+                    }
+
+                    if (!enemy1TurnDone) {
+                        if (!enemy1HasTurnStartDir) {
+                            enemy1.elapsed = 0.0f;
+                            enemy1TurnStartDir = enemy1.facingdir;
+                            enemy1HasTurnStartDir = true;
+                        }
+                        if (enemyTurn(dt, enemy1TurnStartDir, enemy1.facingdir, enemy1.elapsed, enemy1activeTurnDur, enemy1.currentAngle, enemy1activeTotalAngle)) {
+                            enemy1TurnDone = true;
+                            enemy1walkedDist = 0.0f;
+                        }
+                    }
+
+                    else {
+                        if (enemyMove(enemy1.position, enemy1.facingdir, enemy1.speed, dt, enemy1walkedDist, enemy1activeTargetDist)) {
+                            if (enemy1MoveState == Enemy1::enemy1MoveState::P4) {
+                                enemy1.position = enemy1StartPos;
+                            }
+                            enemy1TurnDone = false;
+                            enemy1HasTurnStartDir = false;
+                            enemy1walkedDist = 0.0f;
+                            enemy1activeTargetDist = 0.0f;
+                            enemy1stopDur = 0.0f;
+                            enemy1State = Enemy1::enemy1State::IDLE;
+                            enemy1MoveState = nextMoveState;
+                        }
                     }
                 }
             }
         }
 
 		else {
-            if (enemy1State == Enemy1::enemy1State::MOVING) {
+            if (!enemy1.BeforeAlerted) {
+                enemy1BeforeAlertedDir = enemy1.facingdir;
+                enemy1.BeforeAlerted = true;
+            }
+
+            if (enemy1State == Enemy1::enemy1State::MOVING || enemy1State == Enemy1::enemy1State::RETURN) {
                 enemy1State = Enemy1::enemy1State::IDLE;
             }
 
@@ -586,6 +605,7 @@ int main()
                     enemy1.Alerted = false;
                     enemy1.wasHitByPlayer = false;
                     enemy1.forgetTime = 0.0f;
+                    enemy1State = Enemy1::enemy1State::RETURN;
                 }
             }
 
