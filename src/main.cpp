@@ -183,7 +183,7 @@ int main()
 
 	float DTimer = WindupTime + ActiveTime + RecoveryTime;
 
-	bool AttackedEnemy = false;
+	bool playerSwingHitEnemy = false;
 
 	enum class NotifTimer {
 		IDLE,
@@ -225,18 +225,20 @@ int main()
         float attackHalfAngle;
         float attackReach;
         float atkDamage;
+        float forgetPlayertime;
 
 		bool Alerted = false;
-		bool Attacked = false;
+		bool wasHitByPlayer = false;
 		float elapsed = 0.0f;
 		float currentAngle = 0.0f;
 
-        bool AttackedPlayer = false;
+        bool swingHitPlayer = false;
         float ATKTimer = 0.0f;
         float WindupTime = 0.40f;
         float AlertWindupTime = 0.40f;
         float ATKActiveTime = 0.30f;
         float RecoveryTime = 1.00f;
+        float forgetTime = 0.0f;
 	};
 
     Enemy enemy1 = {
@@ -250,7 +252,8 @@ int main()
         80.0f,
         50.0f,
         105.0f,
-        15.0f
+        15.0f,
+        3.0f
     };
 
 	struct Enemy1 {
@@ -378,7 +381,7 @@ int main()
                 ATKState = Red::AttackState::WINDUP;
                 ATKTimer = 0.0f;
                 DTimer = 0.0f;
-				AttackedEnemy = false;
+				playerSwingHitEnemy = false;
             }
 
             if (DTimer < WindupTime + ActiveTime + RecoveryTime) {
@@ -549,7 +552,7 @@ int main()
             if (enemy1.Alerted && isPlayerAttackable && enemy1State == Enemy1::enemy1State::IDLE) { //ATK time error +0.033 sec
                 enemy1State = Enemy1::enemy1State::WINDUP;
                 enemy1.ATKTimer = 0.0f;
-                enemy1.AttackedPlayer = false;
+                enemy1.swingHitPlayer = false;
             }
 
             if (enemy1State == Enemy1::enemy1State::WINDUP) {
@@ -576,6 +579,19 @@ int main()
                     enemy1.ATKTimer = 0.0f;
                 }
             }
+
+            if (!isPlayerInRange) {
+                enemy1.forgetTime += dt;
+                if (enemy1.forgetTime >= enemy1.forgetPlayertime) {
+                    enemy1.Alerted = false;
+                    enemy1.wasHitByPlayer = false;
+                    enemy1.forgetTime = 0.0f;
+                }
+            }
+
+            else {
+                enemy1.forgetTime = 0.0f;
+            }
         }
 
         clampPosition(WORLD_W , WORLD_H , PLAYER_SIZE, WORLD_THICK, playerPos);
@@ -591,19 +607,19 @@ int main()
         bool isEnemyInFront = playerfacingDir.dot(DirToEnemy.normalize()) > cos(attackHalfAngle * DEG2RAD);
 		bool isEnemyAttackable = isEnemyInRange && isEnemyInFront;
 
-		if (ATKState == Red::AttackState::ACTIVE && isEnemyAttackable && !AttackedEnemy && enemy1.health > 0) {
+		if (ATKState == Red::AttackState::ACTIVE && isEnemyAttackable && !playerSwingHitEnemy && enemy1.health > 0) {
 			enemy1.health -= attackDamage;
-			AttackedEnemy = true;
-            enemy1.Attacked = true;
+			playerSwingHitEnemy = true;
+            enemy1.wasHitByPlayer = true;
 		}
 
-		if (enemy1.health > 0 && (enemy1.Attacked || isPlayerInEnemyVision)) {
+		if (enemy1.health > 0 && (enemy1.wasHitByPlayer || isPlayerInEnemyVision)) {
 			enemy1.Alerted = true;
 		}
 
-        if (enemy1State == Enemy1::enemy1State::ACTIVE && isPlayerAttackable && !enemy1.AttackedPlayer && HPPlayer > 0) {
+        if (enemy1State == Enemy1::enemy1State::ACTIVE && isPlayerAttackable && !enemy1.swingHitPlayer && HPPlayer > 0) {
             HPPlayer -= enemy1.atkDamage;
-            enemy1.AttackedPlayer = true;
+            enemy1.swingHitPlayer = true;
         }
 
         camera.target = Vector2{ playerPos.x, playerPos.y };
@@ -678,13 +694,13 @@ int main()
 
 				if (enemy1.Alerted) {
 					DrawText(TextFormat("Alerted"), (int)enemy1.position.x - ENEMY_SIZE / 2.0f, (int)enemy1.position.y - ENEMY_SIZE / 2.0f - 80, 20, RED);
-                    if (isPlayerInEnemyVision && enemy1.Attacked) {
+                    if (isPlayerInEnemyVision && enemy1.wasHitByPlayer) {
                         DrawText(TextFormat("Seeing & Attacked"), (int)enemy1.position.x - ENEMY_SIZE / 2.0f, (int)enemy1.position.y - ENEMY_SIZE / 2.0f - 100, 20, ORANGE);
                     }
                     else if (isPlayerInEnemyVision) {
                         DrawText(TextFormat("Seeing"), (int)enemy1.position.x - ENEMY_SIZE / 2.0f, (int)enemy1.position.y - ENEMY_SIZE / 2.0f - 100, 20, ORANGE);
                     }
-                    else if (enemy1.Attacked) {
+                    else if (enemy1.wasHitByPlayer) {
                         DrawText(TextFormat("Attacked"), (int)enemy1.position.x - ENEMY_SIZE / 2.0f, (int)enemy1.position.y - ENEMY_SIZE / 2.0f - 100, 20, ORANGE);
                     }
 				}
