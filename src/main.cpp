@@ -214,6 +214,9 @@ int main()
 
 	};
 
+    Red::AttackState ATKState = Red::AttackState::IDLE;
+    Red::DefenseState DEFState = Red::DefenseState::BLOCKING;
+
 	struct Enemy {
         struct EnemyState {
             enum class Act {
@@ -226,20 +229,18 @@ int main()
                 RETURN
             };
 
-            enum class Move {
-                P,
-                P2,
-                P3,
-                P4,
-                P5
+            enum class M_Part {
+                TURN_WALK,
+                TO_START_POS,
+                DIR_TO_START
             };
+        };
 
-            enum class Stop {
-                STOP_P,
-                STOP_P2,
-                STOP_P3,
-                STOP_P4
-            };
+        struct Colume {
+            EnemyState::M_Part mPart;
+            float waitTime; //stopdur
+            float targetDist;
+            float totalAngle;
         };
 
 		Vec2 position; //1
@@ -253,19 +254,9 @@ int main()
         float atkHalfAngle; //9
         float atkReach; //10
         float atkDamage; //11
-        float forgetPlayertime; //12
-        float stopDurP; //13
-        float stopDurP2; //14
-        float stopDurP3; //15
-        float stopDurP4; //16
-        float targetDistP; //17
-        float targetDistP2; //18
-        float targetDistP3; //19
-        float turnDegreesPerSecond; //20
-        float totalAngleP; //21
-        float totalAngleP2; //22
-        float totalAngleP3; //23
-        float maxShakeScale; //24
+        float turnDegreesPerSecond; //12
+        float maxShakeScale; //13
+        float forgetPlayertime; //14
 
 		bool Alerted = false;
 		bool wasHitByPlayer = false;
@@ -283,10 +274,6 @@ int main()
 
         float stopDur = 0.0f;
 
-        float turnDurP = totalAngleP / turnDegreesPerSecond;
-        float turnDurP2 = totalAngleP2 / turnDegreesPerSecond;
-        float turnDurP3 = totalAngleP3 / turnDegreesPerSecond;
-
         Vec2 StartPos = position;
         Vec2 TurnStartDir = facingdir;
         Vec2 originStartDir = facingdir;
@@ -303,8 +290,10 @@ int main()
         float shakeTime = AlertWindupTime + WindupTime;
         float shakeRate = maxShakeScale / shakeTime;
 
+        std::vector<Colume> MovePartColume;
+        size_t currentRow = 0;
+
         Enemy::EnemyState::Act Act = Enemy::EnemyState::Act::IDLE;
-        Enemy::EnemyState::Move Move = Enemy::EnemyState::Move::P;
 	};
 
     Enemy enemy1 = {
@@ -319,23 +308,19 @@ int main()
         50.0f, //9 attackHalfAngle
         105.0f, //10 attackReach
         15.0f, //11 attackDamage
-		3.0f, //12 forgetPlayertime
-        1.0f, //13 stopDurP
-        1.0f, //14 stopDurP2
-        1.0f, //15 stopDurP3
-        1.0f, //16 stopDurP4
-        360.0f,//17 targetDistP
-        240.0f, //18 targetDistP2
-        240.0f,  //19 targetDistP3
-        75.0f, //20 turnDegreesPerSecond
-        90.0f, //21 totalAngleP
-        120.0f, //22 totalAngleP2
-        45.0f, //23 totalAngleP3
-        3.0f //24 maxShakeScale
+        75.0f, //12 turnDegreesPerSecond
+        3.0f, //13 maxShakeScale
+		3.0f //14 forgetPlayertime
     };
 
-	Red::AttackState ATKState = Red::AttackState::IDLE;
-	Red::DefenseState DEFState = Red::DefenseState::BLOCKING;
+    enemy1.MovePartColume = { 
+        // { M_Part, stopdur, 
+        { Enemy::EnemyState::M_Part::TURN_WALK, 1.0f, 360.0f, 90.0f },
+        { Enemy::EnemyState::M_Part::TURN_WALK, 1.0f, 240.0f, 120.0f },
+        { Enemy::EnemyState::M_Part::TURN_WALK, 1.0f, 240.0f, 45.0f },
+        { Enemy::EnemyState::M_Part::TO_START_POS, 1.0f, 0.0f /*cal*/, 0.0f /*cal*/},
+        { Enemy::EnemyState::M_Part::DIR_TO_START, 0.0f, 0.0f /*cal*/, 0.0f},
+    };
 
     NotifTimer notiTimer = NotifTimer::IDLE;
     GameState state = GameState::WAIT_FOR_START;
@@ -465,47 +450,22 @@ int main()
                     enemy1.BeforeAlerted = false;
                     if (enemy1.Act == Enemy::EnemyState::Act::IDLE) {
                         enemy1.stopDur += dt;
-                        if (enemy1.stopDur >= enemy1.stopDurP && enemy1.Move == Enemy::EnemyState::Move::P) {
-                            enemy1.Act = Enemy::EnemyState::Act::MOVING;
-                        }
-                        else if (enemy1.stopDur >= enemy1.stopDurP2 && enemy1.Move == Enemy::EnemyState::Move::P2) {
-                            enemy1.Act = Enemy::EnemyState::Act::MOVING;
-                        }
-                        else if (enemy1.stopDur >= enemy1.stopDurP3 && enemy1.Move == Enemy::EnemyState::Move::P3) {
-                            enemy1.Act = Enemy::EnemyState::Act::MOVING;
-                        }
-                        else if (enemy1.stopDur >= enemy1.stopDurP4 && enemy1.Move == Enemy::EnemyState::Move::P4) {
-                            enemy1.Act = Enemy::EnemyState::Act::MOVING;
-                        }
-                        else if (enemy1.stopDur >= 0.0f && enemy1.Move == Enemy::EnemyState::Move::P5) {
+
+                        if (enemy1.stopDur >= enemy1.MovePartColume[enemy1.currentRow].waitTime) {
                             enemy1.Act = Enemy::EnemyState::Act::MOVING;
                         }
 
                     }
 
                     if (enemy1.Act == Enemy::EnemyState::Act::MOVING) {
-                        Enemy::EnemyState::Move nextMoveState = Enemy::EnemyState::Move::P2;
+                        const Enemy::Colume& enemy1currRow = enemy1.MovePartColume[enemy1.currentRow];
 
-                        if (enemy1.Move == Enemy::EnemyState::Move::P) {
-                            enemy1.activeTargetDist = enemy1.targetDistP;
-                            enemy1.activeTurnDur = enemy1.turnDurP;
-                            enemy1.activeTotalAngle = enemy1.totalAngleP;
-                            nextMoveState = Enemy::EnemyState::Move::P2;
+                        if (enemy1currRow.mPart == Enemy::EnemyState::M_Part::TURN_WALK) {
+                            enemy1.activeTargetDist = enemy1.MovePartColume[enemy1.currentRow].targetDist;
+                            enemy1.activeTotalAngle = enemy1.MovePartColume[enemy1.currentRow].totalAngle;
+                            enemy1.activeTurnDur = std::fabs(enemy1.activeTotalAngle) / enemy1.turnDegreesPerSecond;
                         }
-                        else if (enemy1.Move == Enemy::EnemyState::Move::P2) {
-                            enemy1.activeTargetDist = enemy1.targetDistP2;
-                            enemy1.activeTurnDur = enemy1.turnDurP2;
-                            enemy1.activeTotalAngle = enemy1.totalAngleP2;
-                            nextMoveState = Enemy::EnemyState::Move::P3;
-                        }
-                        else if (enemy1.Move == Enemy::EnemyState::Move::P3) {
-                            enemy1.activeTargetDist = enemy1.targetDistP3;
-                            enemy1.activeTurnDur = enemy1.turnDurP3;
-                            enemy1.activeTotalAngle = enemy1.totalAngleP3;
-                            nextMoveState = Enemy::EnemyState::Move::P4;
-                        }
-                        else if (enemy1.Move == Enemy::EnemyState::Move::P4) {
-                            nextMoveState = Enemy::EnemyState::Move::P5;
+                        else if (enemy1currRow.mPart == Enemy::EnemyState::M_Part::TO_START_POS) {
                             if (!enemy1.TurnDone && !enemy1.HasTurnStartDir) {
                                 enemy1.activeTotalAngle = getSignedAngleToTargetDeg(enemy1.facingdir, enemy1.position, enemy1.StartPos);
 
@@ -516,8 +476,7 @@ int main()
                                 enemy1.activeTargetDist = enemy1.position.distanceTo(enemy1.StartPos);
                             }
                         }
-                        else if (enemy1.Move == Enemy::EnemyState::Move::P5) {
-                            nextMoveState = Enemy::EnemyState::Move::P;
+                        else if (enemy1currRow.mPart == Enemy::EnemyState::M_Part::DIR_TO_START) {
                             if (!enemy1.TurnDone && !enemy1.HasTurnStartDir) {
                                 enemy1.activeTotalAngle = getSignedAngleToTargetDeg(enemy1.facingdir, enemy1.position, enemy1.position + enemy1.originStartDir);
 
@@ -543,7 +502,7 @@ int main()
 
                         else {
                             if (enemyMove(enemy1.position, enemy1.facingdir, enemy1.speed, dt, enemy1.walkedDist, enemy1.activeTargetDist)) {
-                                if (enemy1.Move == Enemy::EnemyState::Move::P4) {
+                                if (enemy1currRow.mPart == Enemy::EnemyState::M_Part::TO_START_POS) {
                                     enemy1.position = enemy1.StartPos;
                                 }
                                 enemy1.TurnDone = false;
@@ -552,7 +511,7 @@ int main()
                                 enemy1.activeTargetDist = 0.0f;
                                 enemy1.stopDur = 0.0f;
                                 enemy1.Act = Enemy::EnemyState::Act::IDLE;
-                                enemy1.Move = nextMoveState;
+                                enemy1.currentRow = (enemy1.currentRow + 1) % enemy1.MovePartColume.size();
                             }
                         }
                     }
