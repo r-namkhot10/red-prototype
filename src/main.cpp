@@ -311,6 +311,7 @@ int main()
     };
 
     std::vector<Enemy> enemies;
+    // enemy 1
     enemies.push_back({
         Vec2((WORLD_W / 2.0f) + 120.0f, WORLD_H / 2.0f), //1 position
         Vec2(0.0f, 1.0f), //2 facingdir
@@ -334,6 +335,34 @@ int main()
         { Enemy::EnemyState::M_Part::TURN_WALK, 1.0f, 360.0f, 90.0f },
         { Enemy::EnemyState::M_Part::TURN_WALK, 1.0f, 240.0f, 120.0f },
         { Enemy::EnemyState::M_Part::TURN_WALK, 1.0f, 240.0f, 45.0f },
+        { Enemy::EnemyState::M_Part::TO_START_POS, 1.0f, 0.0f /*cal*/, 0.0f /*cal*/ },
+        { Enemy::EnemyState::M_Part::DIR_TO_START, 0.0f, 0.0f /*cal*/, 0.0f }
+    };
+
+    // enemy 2
+    enemies.push_back({
+    Vec2((WORLD_W / 2.0f) + 550.0f, WORLD_H / 2.0f), //1 position
+    Vec2(0.0f, 1.0f), //2 facingdir
+    Vec2(0.0f, 1.0f), //3 direction
+    120.0f, //4 speed
+    60, //5 health
+    330.0f, //6 Viewingdistance
+    60.0f, //7 visionHalfAngle
+    80.0f, //8 AlertedHalfAngle
+    50.0f, //9 attackHalfAngle
+    105.0f, //10 attackReach
+    15.0f, //11 attackDamage
+    75.0f, //12 turnDegreesPerSecond
+    3.0f, //13 maxShakeScale
+    3.0f, //14 forgetPlayertime
+    BLUE //15 baseColor
+        });
+
+    enemies[1].MovePartColume = {
+        // M_Part, waitingTime, targetDist, totalAngle
+        { Enemy::EnemyState::M_Part::TURN_WALK, 1.0f, 300.0f, -90.0f },
+        { Enemy::EnemyState::M_Part::TURN_WALK, 1.0f, 200.0f, -120.0f },
+        { Enemy::EnemyState::M_Part::TURN_WALK, 1.0f, 200.0f, -45.0f },
         { Enemy::EnemyState::M_Part::TO_START_POS, 1.0f, 0.0f /*cal*/, 0.0f /*cal*/ },
         { Enemy::EnemyState::M_Part::DIR_TO_START, 0.0f, 0.0f /*cal*/, 0.0f }
     };
