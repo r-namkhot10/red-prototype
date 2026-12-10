@@ -184,8 +184,6 @@ int main()
 
     float DTimer = WindupTime + ActiveTime + RecoveryTime;
 
-    bool playerSwingHitEnemy = false;
-
     enum class NotifTimer {
         IDLE,
         ACTIVE
@@ -265,6 +263,7 @@ int main()
         float elapsed = 0.0f;
         float currentAngle = 0.0f;
         bool swingHitPlayer = false;
+        bool playerSwingHitEnemy = false;
 
         float ATKTimer = 0.0f;
         float WindupTime = 0.40f;
@@ -421,7 +420,9 @@ int main()
                 ATKState = Red::AttackState::WINDUP;
                 ATKTimer = 0.0f;
                 DTimer = 0.0f;
-				playerSwingHitEnemy = false;
+                for (Enemy& enm : enemies) {
+                    enm.playerSwingHitEnemy = false;
+                }
             }
 
             if (DTimer < WindupTime + ActiveTime + RecoveryTime) {
@@ -430,29 +431,35 @@ int main()
 
             if (ATKState != Red::AttackState::IDLE) {
 				ATKTimer += dt;
+                bool swingHitAny = false;
+                for (const Enemy& enm : enemies) {
+                    if (enm.playerSwingHitEnemy) {
+                        swingHitAny = true;
+                    }
+                }
 
-                if (IsKeyPressed(KEY_SPACE) && DTimer <= CancelTimeFrame) {
-					ATKState = Red::AttackState::IDLE;
+                if (IsKeyPressed(KEY_SPACE) && DTimer <= CancelTimeFrame && !swingHitAny) {
+                    ATKState = Red::AttackState::IDLE;
                     ATKTimer = 0.0f;
                 }
-				else if (ATKState == Red::AttackState::WINDUP) {
-					if (ATKTimer >= WindupTime) {
-						ATKState = Red::AttackState::ACTIVE;
-						ATKTimer = 0.0f;
-					}
-				}
-				else if (ATKState == Red::AttackState::ACTIVE) {
-					if (ATKTimer >= ActiveTime) {
-						ATKState = Red::AttackState::RECOVERY;
-						ATKTimer = 0.0f;
-					}
-				}
-				else if (ATKState == Red::AttackState::RECOVERY) {
-					if (ATKTimer >= RecoveryTime) {
-						ATKState = Red::AttackState::IDLE;
-						ATKTimer = 0.0f;
-					}
-				}
+                else if (ATKState == Red::AttackState::WINDUP) {
+                    if (ATKTimer >= WindupTime) {
+                        ATKState = Red::AttackState::ACTIVE;
+                        ATKTimer = 0.0f;
+                    }
+                }
+                else if (ATKState == Red::AttackState::ACTIVE) {
+                    if (ATKTimer >= ActiveTime) {
+                        ATKState = Red::AttackState::RECOVERY;
+                        ATKTimer = 0.0f;
+                    }
+                }
+                else if (ATKState == Red::AttackState::RECOVERY) {
+                    if (ATKTimer >= RecoveryTime) {
+                        ATKState = Red::AttackState::IDLE;
+                        ATKTimer = 0.0f;
+                    }
+                }
             }
 
             if (IsKeyPressed(KEY_SPACE) && ATKState == Red::AttackState::IDLE) {
@@ -650,9 +657,9 @@ int main()
             bool isEnemyInFront = playerfacingDir.dot(DirToEnemy.normalize()) > cos(attackHalfAngle * DEG2RAD);
             bool isEnemyAttackable = isEnemyInRange && isEnemyInFront;
 
-            if (ATKState == Red::AttackState::ACTIVE && isEnemyAttackable && !playerSwingHitEnemy && enm.health > 0) {
+            if (ATKState == Red::AttackState::ACTIVE && isEnemyAttackable && !enm.playerSwingHitEnemy && enm.health > 0) {
                 enm.health -= attackDamage;
-                playerSwingHitEnemy = true;
+                enm.playerSwingHitEnemy = true;
                 enm.wasHitByPlayer = true;
             }
 
