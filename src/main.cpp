@@ -56,15 +56,6 @@ struct Vec2
     }
 };
 
-Vec2 facingDir (Vec2& direction, Vec2& position, float speed, float dt, Vec2& facingdir) {
-    direction = direction.length() > 0.0f ? direction.normalize() : direction;
-    position = position + direction * speed * dt;
-    if (direction.length() > 0.0f) {
-        facingdir = direction;
-    }
-    return facingdir;
-}
-
 void clampPosition(float world_W, float world_H, float target_SIZE, float world_thick, Vec2& targetPos) {
     if (targetPos.x < world_thick + target_SIZE / 2.0f) targetPos.x = world_thick + target_SIZE / 2.0f;
     if (targetPos.y < world_thick + target_SIZE / 2.0f) targetPos.y = world_thick + target_SIZE / 2.0f;
@@ -170,7 +161,6 @@ int main()
     camera.zoom = 1.5f;
 
     float timer = 0.0f;
-    float NTimer = 0.0f;
     float ATKTimer = 0.0f;
 
     float WindupTime = 0.12f;
@@ -183,11 +173,6 @@ int main()
     float speedP_Recovery = speedPlayer * 0.5f;
 
     float DTimer = WindupTime + ActiveTime + RecoveryTime;
-
-    enum class NotifTimer {
-        IDLE,
-        ACTIVE
-    };
 
     enum class GameState {
         WAIT_FOR_START,
@@ -213,7 +198,7 @@ int main()
     };
 
     Red::AttackState ATKState = Red::AttackState::IDLE;
-    Red::DefenseState DEFState = Red::DefenseState::BLOCKING;
+    [[maybe_unused]] Red::DefenseState DEFState = Red::DefenseState::IDLE;
 
     struct Enemy {
         struct EnemyState {
@@ -243,19 +228,18 @@ int main()
 
         Vec2 position; //1
         Vec2 facingdir; //2
-        Vec2 direction; //3
-        float speed; //4
-        float health; //5
-        float Viewingdistance; //6
-        float visionHalfAngle; //7
-        float AlertedHalfAngle; //8
-        float atkHalfAngle; //9
-        float atkReach; //10
-        float atkDamage; //11
-        float turnDegreesPerSecond; //12
-        float maxShakeScale; //13
-        float forgetPlayertime; //14
-        Color baseColor; //15
+        float speed; //3
+        float health; //4
+        float Viewingdistance; //5
+        float visionHalfAngle; //6
+        float AlertedHalfAngle; //7
+        float atkHalfAngle; //8
+        float atkReach; //9
+        float atkDamage; //10
+        float turnDegreesPerSecond; //11
+        float maxShakeScale; //12
+        float forgetPlayertime; //13
+        Color baseColor; //14
 
         bool Alerted = false;
         bool wasHitByPlayer = false;
@@ -314,19 +298,18 @@ int main()
     enemies.push_back({
         Vec2((WORLD_W / 2.0f) + 120.0f, WORLD_H / 2.0f), //1 position
         Vec2(0.0f, 1.0f), //2 facingdir
-        Vec2(0.0f, 1.0f), //3 direction
-        120.0f, //4 speed
-        60, //5 health
-        330.0f, //6 Viewingdistance
-        60.0f, //7 visionHalfAngle
-        80.0f, //8 AlertedHalfAngle
-        50.0f, //9 attackHalfAngle
-        105.0f, //10 attackReach
-        15.0f, //11 attackDamage
-        75.0f, //12 turnDegreesPerSecond
-        3.0f, //13 maxShakeScale
-        3.0f, //14 forgetPlayertime
-        PURPLE //15 baseColor
+        120.0f, //3 speed
+        60, //4 health
+        330.0f, //5 Viewingdistance
+        60.0f, //6 visionHalfAngle
+        80.0f, //7 AlertedHalfAngle
+        50.0f, //8 attackHalfAngle
+        105.0f, //9 attackReach
+        15.0f, //10 attackDamage
+        75.0f, //11 turnDegreesPerSecond
+        3.0f, //12 maxShakeScale
+        3.0f, //13 forgetPlayertime
+        PURPLE //14 baseColor
     } );
 
     enemies[0].MovePartColume = {
@@ -342,19 +325,18 @@ int main()
     enemies.push_back({
     Vec2((WORLD_W / 2.0f) + 550.0f, WORLD_H / 2.0f), //1 position
     Vec2(0.0f, 1.0f), //2 facingdir
-    Vec2(0.0f, 1.0f), //3 direction
-    120.0f, //4 speed
-    60, //5 health
-    330.0f, //6 Viewingdistance
-    60.0f, //7 visionHalfAngle
-    80.0f, //8 AlertedHalfAngle
-    50.0f, //9 attackHalfAngle
-    105.0f, //10 attackReach
-    15.0f, //11 attackDamage
-    75.0f, //12 turnDegreesPerSecond
-    3.0f, //13 maxShakeScale
-    3.0f, //14 forgetPlayertime
-    BLUE //15 baseColor
+    120.0f, //3 speed
+    60, //4 health
+    330.0f, //5 Viewingdistance
+    60.0f, //6 visionHalfAngle
+    80.0f, //7 AlertedHalfAngle
+    50.0f, //8 attackHalfAngle
+    105.0f, //9 attackReach
+    15.0f, //10 attackDamage
+    75.0f, //11 turnDegreesPerSecond
+    3.0f, //12 maxShakeScale
+    3.0f, //13 forgetPlayertime
+    BLUE //14 baseColor
         });
 
     enemies[1].MovePartColume = {
@@ -366,19 +348,22 @@ int main()
         { Enemy::EnemyState::M_Part::DIR_TO_START, 0.0f, 0.0f /*cal*/, 0.0f }
     };
 
-    NotifTimer notiTimer = NotifTimer::IDLE;
     GameState state = GameState::WAIT_FOR_START;
 
     while (state == GameState::WAIT_FOR_START && !WindowShouldClose()) {
         BeginDrawing();
         ClearBackground(RAYWHITE);
         if (IsKeyPressed(KEY_ENTER)) { state = GameState::PLAYING; }
-        DrawText("Welcome to the Red Prototype Game!\n"
-			"????????.\n" //-----
+        DrawText(
+            "Welcome to the Red Prototype Game!\n"
+			"No win or lose yet: practice fighting the two enemies.\n"
             "***How to Play***\n"
-            "Controls: ???\n" //-----
-            "Player starts at the center of the world.\n", 40, 120, 20, BLACK);
-        DrawText("Press Enter to start...", 40, 300, 20, BLACK);
+            "WASD - Move\n"
+            "J - Attack\n"
+            "Space - Cancel an attack that hasn't hit anything yet\n"
+            "Q - Quit\n\n\n"
+            "Press Enter to start...",
+            40, 120, 40, BLACK);
         EndDrawing();
     }
 
@@ -722,10 +707,10 @@ int main()
             for (const Enemy& enm : enemies) {
                 if (enm.health > 0) {
                     if (enm.Act == Enemy::EnemyState::Act::WINDUP || enm.Act == Enemy::EnemyState::Act::ALERTWINDP) {
-                        DrawRectangle((int)enm.position.x + enm.shake - ENEMY_SIZE / 2.0f, (int)enm.position.y - ENEMY_SIZE / 2.0f, ENEMY_SIZE, ENEMY_SIZE, enm.EnemyColor);
+                        DrawRectangle((int)(enm.position.x + enm.shake - (float)ENEMY_SIZE / 2.0f), (int)(enm.position.y - (float)ENEMY_SIZE / 2.0f), ENEMY_SIZE, ENEMY_SIZE, enm.EnemyColor);
                     }
                     else {
-                        DrawRectangle((int)enm.position.x - ENEMY_SIZE / 2.0f, (int)enm.position.y - ENEMY_SIZE / 2.0f, ENEMY_SIZE, ENEMY_SIZE, enm.EnemyColor);
+                        DrawRectangle((int)(enm.position.x - (float)ENEMY_SIZE / 2.0f), (int)(enm.position.y - (float)ENEMY_SIZE / 2.0f), ENEMY_SIZE, ENEMY_SIZE, enm.EnemyColor);
                     }
 
                     DrawLineEx(Vector2{ enm.position.x, enm.position.y }, Vector2{ enm.VisionEndPos.x, enm.VisionEndPos.y }, (ENEMY_SIZE / 30.0f), GRAY);
@@ -736,30 +721,30 @@ int main()
                     }
                     DrawLineEx(Vector2{ enm.position.x, enm.position.y }, Vector2{ enm.EndPos.x, enm.EndPos.y }, (ENEMY_SIZE / 10.0f), BLACK);
 
-                    DrawText(TextFormat("HP: %.0f", enm.health), (int)enm.position.x - ENEMY_SIZE / 2.0f, (int)enm.position.y - ENEMY_SIZE / 2.0f - 20, 20, BLACK);
-                    DrawText(TextFormat("( %.2f, %.2f )", enm.facingdir.x, enm.facingdir.y), (int)enm.position.x - ENEMY_SIZE / 2.0f, (int)enm.position.y - ENEMY_SIZE / 2.0f - 40, 20, BLACK);
-                    DrawText(TextFormat("Vision Dist: %.2f, %.2f", enm.checkVisionDistance, enm.checkVisionDistance2), (int)enm.position.x - ENEMY_SIZE / 2.0f, (int)enm.position.y - ENEMY_SIZE / 2.0f - 60, 20, BLACK);
+                    DrawText(TextFormat("HP: %.0f", enm.health), (int)(enm.position.x - (float)ENEMY_SIZE / 2.0f), (int)(enm.position.y - (float)ENEMY_SIZE / 2.0f - 20), 20, BLACK);
+                    DrawText(TextFormat("( %.2f, %.2f )", enm.facingdir.x, enm.facingdir.y), (int)(enm.position.x - (float)ENEMY_SIZE / 2.0f), (int)(enm.position.y - (float)ENEMY_SIZE / 2.0f - 40), 20, BLACK);
+                    DrawText(TextFormat("Vision Dist: %.2f, %.2f", enm.checkVisionDistance, enm.checkVisionDistance2), (int)(enm.position.x - (float)ENEMY_SIZE / 2.0f), (int)(enm.position.y - (float)ENEMY_SIZE / 2.0f - 60), 20, BLACK);
 
                     if (enm.Alerted) {
-                        DrawText(TextFormat("Alerted"), (int)enm.position.x - ENEMY_SIZE / 2.0f, (int)enm.position.y - ENEMY_SIZE / 2.0f - 80, 20, RED);
+                        DrawText(TextFormat("Alerted"), (int)(enm.position.x - (float)ENEMY_SIZE / 2.0f), (int)(enm.position.y - (float)ENEMY_SIZE / 2.0f - 80), 20, RED);
                         if (enm.isPlayerInEnemyVision && enm.wasHitByPlayer) {
-                            DrawText(TextFormat("Seeing & Attacked"), (int)enm.position.x - ENEMY_SIZE / 2.0f, (int)enm.position.y - ENEMY_SIZE / 2.0f - 100, 20, ORANGE);
+                            DrawText(TextFormat("Seeing & Attacked"), (int)(enm.position.x - (float)ENEMY_SIZE / 2.0f), (int)(enm.position.y - (float)ENEMY_SIZE / 2.0f - 100), 20, ORANGE);
                         }
                         else if (enm.isPlayerInEnemyVision) {
-                            DrawText(TextFormat("Seeing"), (int)enm.position.x - ENEMY_SIZE / 2.0f, (int)enm.position.y - ENEMY_SIZE / 2.0f - 100, 20, ORANGE);
+                            DrawText(TextFormat("Seeing"), (int)(enm.position.x - (float)ENEMY_SIZE / 2.0f), (int)(enm.position.y - (float)ENEMY_SIZE / 2.0f - 100), 20, ORANGE);
                         }
                         else if (enm.wasHitByPlayer) {
-                            DrawText(TextFormat("Attacked"), (int)enm.position.x - ENEMY_SIZE / 2.0f, (int)enm.position.y - ENEMY_SIZE / 2.0f - 100, 20, ORANGE);
+                            DrawText(TextFormat("Attacked"), (int)(enm.position.x - (float)ENEMY_SIZE / 2.0f), (int)(enm.position.y - (float)ENEMY_SIZE / 2.0f - 100), 20, ORANGE);
                         }
                     }
                 }
             }
 
-            DrawRectangle((int)playerPos.x - PLAYER_SIZE / 2.0f, (int)playerPos.y - PLAYER_SIZE / 2.0f, PLAYER_SIZE, PLAYER_SIZE, PlayerColor);
+            DrawRectangle((int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f), PLAYER_SIZE, PLAYER_SIZE, PlayerColor);
             if (HPPlayer > 0) {
                 DrawLineEx(Vector2{ playerPos.x, playerPos.y }, Vector2{ playerEndPos.x, playerEndPos.y }, (PLAYER_SIZE / 10.0f), BLACK);
             }
-			DrawText(TextFormat("HP: %.0f", HPPlayer), (int)playerPos.x - PLAYER_SIZE / 2.0f, (int)playerPos.y - PLAYER_SIZE / 2.0f - 20, 20, BLACK);
+			DrawText(TextFormat("HP: %.0f", HPPlayer), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 20), 20, BLACK);
             
             EndMode2D();
         }
