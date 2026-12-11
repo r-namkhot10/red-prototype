@@ -146,27 +146,36 @@ int main()
     InitWindow(SCREEN_W, SCREEN_H, "red");
     SetTargetFPS(60);
 
-    Vec2 playerfacingDir(0.0f, 1.0f);
-    Vec2 playerPos(WORLD_W / 2.0f, WORLD_H / 2.0f);
-    float HPPlayer = 100.0f;
-    float speedPlayer = 300.0f;
-    float DashSpeed = 600.0f;
-    float attackReach = 80.0f;
-    float attackHalfAngle = 50.0f;
-    float attackDamage = 20.0f;
-
     Camera2D camera = {};
     camera.offset = Vector2{ SCREEN_W / 2.0f, SCREEN_H / 2.0f };
     camera.rotation = 0.0f;
     camera.zoom = 1.5f;
 
+    Vec2 playerfacingDir(0.0f, 1.0f);
+    Vec2 playerPos(WORLD_W / 2.0f, WORLD_H / 2.0f);
+    float HPPlayer = 100.0f;
+    float speedPlayer = 300.0f;
     float timer = 0.0f;
-    float ATKTimer = 0.0f;
 
+    //ATK
+    float attackReach = 80.0f;
+    float attackHalfAngle = 50.0f;
+    float attackDamage = 20.0f;
+    float ATKTimer = 0.0f;
     float WindupTime = 0.12f;
     float ActiveTime = 0.08f;
     float RecoveryTime = 0.30f;
     float CancelTimeFrame = 0.3f;
+
+    //Dash
+    float dashDist = (float)PLAYER_SIZE * 3.0f;
+    float dashTimer = 0.0f;
+	float DTimerDash = 1000.0f;
+    float dashActiveTime = 0.08f;
+    float dashIframeTime = 0.15f;
+    float dashRecoveryTime = 0.32f;
+    float dashSpeed = dashDist / (dashActiveTime + dashIframeTime);
+	float speedPDashDown = 0.25f * speedPlayer; // slow down player speed during recovering from dash
 
     float speedP_Windup = speedPlayer * 0.3f;
     float speedP_Active = 0.0f;
@@ -192,7 +201,9 @@ int main()
         enum class DefenseState {
             IDLE,
             BLOCKING,
-            DODGING
+            DODGING,
+            IFRAME,
+            RECOVERY
         };
 
     };
@@ -375,33 +386,39 @@ int main()
         if (state == GameState::PLAYING) {
             timer += dt;
 
-			if (ATKState == Red::AttackState::WINDUP) {
-				speedPT = speedP_Windup;
-			}
-			else if (ATKState == Red::AttackState::ACTIVE) {
-				speedPT = speedP_Active;
-			}
-			else if (ATKState == Red::AttackState::RECOVERY) {
-				speedPT = speedP_Recovery;
-			}
+            if (ATKState == Red::AttackState::WINDUP) {
+                speedPT = speedP_Windup;
+            }
+            else if (ATKState == Red::AttackState::ACTIVE) {
+                speedPT = speedP_Active;
+            }
+            else if (ATKState == Red::AttackState::RECOVERY) {
+                speedPT = speedP_Recovery;
+            }
+            if (DEFState == Red::DefenseState::RECOVERY) {
+                speedPT = std::min(speedPT, speedPDashDown);
+            }
 
             Vec2 dir(0.0f, 0.0f);
 
-                if (IsKeyDown(KEY_D)) dir.x += 1.0f;
-                if (IsKeyDown(KEY_A)) dir.x -= 1.0f;
-                if (IsKeyDown(KEY_S)) dir.y += 1.0f;
-                if (IsKeyDown(KEY_W)) dir.y -= 1.0f;
+            if (IsKeyDown(KEY_D)) dir.x += 1.0f;
+            if (IsKeyDown(KEY_A)) dir.x -= 1.0f;
+            if (IsKeyDown(KEY_S)) dir.y += 1.0f;
+            if (IsKeyDown(KEY_W)) dir.y -= 1.0f;
 
-                dir = dir.normalize();
+            dir = dir.normalize();
+            
+            if (DEFState != Red::DefenseState::DODGING && DEFState != Red::DefenseState::IFRAME) {
                 playerPos = playerPos + dir * speedPT * dt;
+            }
 
             if (ATKState == Red::AttackState::IDLE) {
-				if (dir.length() > 0.0f) {
-					playerfacingDir = dir;
-				}
-			}
+                if (dir.length() > 0.0f) {
+                    playerfacingDir = dir;
+                }
+            }
 
-            if (IsKeyPressed(KEY_J) && ATKState == Red::AttackState::IDLE && DTimer >= WindupTime + ActiveTime + RecoveryTime) {
+            if (IsKeyPressed(KEY_J) && ATKState == Red::AttackState::IDLE && DTimer >= WindupTime + ActiveTime + RecoveryTime && DEFState != Red::DefenseState::DODGING && DEFState != Red::DefenseState::IFRAME && DEFState != Red::DefenseState::BLOCKING) {
                 ATKState = Red::AttackState::WINDUP;
                 ATKTimer = 0.0f;
                 DTimer = 0.0f;
@@ -415,7 +432,7 @@ int main()
             }
 
             if (ATKState != Red::AttackState::IDLE) {
-				ATKTimer += dt;
+                ATKTimer += dt;
                 bool swingHitAny = false;
                 for (const Enemy& enm : enemies) {
                     if (enm.playerSwingHitEnemy) {
@@ -447,12 +464,39 @@ int main()
                 }
             }
 
-            if (IsKeyPressed(KEY_SPACE) && ATKState == Red::AttackState::IDLE) {
-                playerPos = playerPos + dir * DashSpeed * dt;
-                ATKState = Red::AttackState::IDLE;
-                ATKTimer = 0.0f;
+            if (DTimerDash < dashActiveTime + dashIframeTime + dashRecoveryTime) {
+                DTimerDash += dt;
             }
-
+            if (IsKeyPressed(KEY_SPACE) && ATKState == Red::AttackState::IDLE && DTimerDash >= dashActiveTime + dashIframeTime + dashRecoveryTime) {
+                if (DEFState == Red::DefenseState::IDLE) {
+                    DEFState = Red::DefenseState::DODGING;
+                    DTimerDash = 0.0f;
+                }
+            }
+            if (DEFState != Red::DefenseState::IDLE && DEFState != Red::DefenseState::BLOCKING) {
+                dashTimer += dt;
+                
+                if (DEFState == Red::DefenseState::DODGING) {
+                    playerPos = playerPos + dir * dashSpeed * dt;
+                    if (dashTimer >= dashActiveTime) {
+                        DEFState = Red::DefenseState::IFRAME;
+                        dashTimer = 0.0f;
+                    }
+                }
+                else if (DEFState == Red::DefenseState::IFRAME) {
+                    playerPos = playerPos + dir * dashSpeed * dt;
+                    if (dashTimer >= dashIframeTime) {
+                        DEFState = Red::DefenseState::RECOVERY;
+                        dashTimer = 0.0f;
+                    }
+                }
+                else if (DEFState == Red::DefenseState::RECOVERY) {
+                    if (dashTimer >= dashRecoveryTime) {
+                        DEFState = Red::DefenseState::IDLE;
+                        dashTimer = 0.0f;
+                    }
+                }
+            }
         }
 
         if (IsKeyDown(KEY_Q)) break;
@@ -704,6 +748,7 @@ int main()
             BeginMode2D(camera);
             DrawRectangleLinesEx(Rectangle{ 0.0f, 0.0f, (float)WORLD_W, (float)WORLD_H }, (float)WORLD_THICK, DARKGRAY);
 
+            // Draw enemies
             for (const Enemy& enm : enemies) {
                 if (enm.health > 0) {
                     if (enm.Act == Enemy::EnemyState::Act::WINDUP || enm.Act == Enemy::EnemyState::Act::ALERTWINDP) {
@@ -739,14 +784,26 @@ int main()
                     }
                 }
             }
-
+            
+            // Draw player
             DrawRectangle((int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f), PLAYER_SIZE, PLAYER_SIZE, PlayerColor);
             if (HPPlayer > 0) {
                 DrawLineEx(Vector2{ playerPos.x, playerPos.y }, Vector2{ playerEndPos.x, playerEndPos.y }, (PLAYER_SIZE / 10.0f), BLACK);
             }
-			DrawText(TextFormat("HP: %.0f", HPPlayer), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 20), 20, BLACK);
-            
+            DrawText(TextFormat("HP: %.0f", HPPlayer), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 20), 20, BLACK);
+
+            if (DEFState == Red::DefenseState::DODGING) {
+                DrawText(TextFormat("Dashing"), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 40), 20, BLUE);
+            }
+            else if (DEFState == Red::DefenseState::IFRAME) {
+                DrawText(TextFormat("I-Frame"), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 40), 20, BLUE);
+            }
+            else if (DEFState == Red::DefenseState::RECOVERY) {
+                DrawText(TextFormat("Recovery"), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 40), 20, BLUE);
+            }
+
             EndMode2D();
+            
         }
 
         else if (state == GameState::GAME_OVER) {
