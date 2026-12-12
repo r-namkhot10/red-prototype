@@ -152,6 +152,8 @@ int main()
     camera.zoom = 1.5f;
 
     Vec2 playerfacingDir(0.0f, 1.0f);
+    Vec2 dashDir(0.0f, 0.0f);
+	Vec2 lockedFacingDir(0.0f, 0.0f);
     Vec2 playerPos(WORLD_W / 2.0f, WORLD_H / 2.0f);
     float HPPlayer = 100.0f;
     float speedPlayer = 300.0f;
@@ -467,8 +469,16 @@ int main()
             if (DTimerDash < dashActiveTime + dashIframeTime + dashRecoveryTime) {
                 DTimerDash += dt;
             }
+            
             if (IsKeyPressed(KEY_SPACE) && ATKState == Red::AttackState::IDLE && DTimerDash >= dashActiveTime + dashIframeTime + dashRecoveryTime) {
                 if (DEFState == Red::DefenseState::IDLE) {
+                    lockedFacingDir = playerfacingDir;
+                    if (dir.length() > 0.0f) {
+                        dashDir = dir;
+                    }
+                    else {
+                        dashDir = playerfacingDir * -1.0f;
+                    }
                     DEFState = Red::DefenseState::DODGING;
                     DTimerDash = 0.0f;
                 }
@@ -477,14 +487,16 @@ int main()
                 dashTimer += dt;
                 
                 if (DEFState == Red::DefenseState::DODGING) {
-                    playerPos = playerPos + dir * dashSpeed * dt;
+                    playerPos = playerPos + dashDir * dashSpeed * dt;
+                    playerfacingDir = lockedFacingDir;
                     if (dashTimer >= dashActiveTime) {
                         DEFState = Red::DefenseState::IFRAME;
                         dashTimer = 0.0f;
                     }
                 }
                 else if (DEFState == Red::DefenseState::IFRAME) {
-                    playerPos = playerPos + dir * dashSpeed * dt;
+                    playerPos = playerPos + dashDir * dashSpeed * dt;
+                    playerfacingDir = lockedFacingDir;
                     if (dashTimer >= dashIframeTime) {
                         DEFState = Red::DefenseState::RECOVERY;
                         dashTimer = 0.0f;
