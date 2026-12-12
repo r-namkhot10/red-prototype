@@ -678,7 +678,7 @@ int main()
                     enm.Alerted = true;
                 }
 
-                if (enm.Act == Enemy::EnemyState::Act::ACTIVE && enm.isPlayerAttackable && !enm.swingHitPlayer && HPPlayer > 0) {
+                if (DEFState != Red::DefenseState::IFRAME && enm.Act == Enemy::EnemyState::Act::ACTIVE && enm.isPlayerAttackable && !enm.swingHitPlayer && HPPlayer > 0) {
                     HPPlayer -= enm.atkDamage;
                     enm.swingHitPlayer = true;
                 }
@@ -727,7 +727,7 @@ int main()
                 enm.EnemyColor = GREEN;
             }
 
-            if (enm.Act == Enemy::EnemyState::Act::ACTIVE && enm.isPlayerAttackable) {
+            if (enm.Act == Enemy::EnemyState::Act::ACTIVE && enm.isPlayerAttackable && enm.swingHitPlayer) {
                 PlayerColor = LIGHTGRAY;
             }
 
