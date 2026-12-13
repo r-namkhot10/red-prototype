@@ -178,6 +178,7 @@ int main()
     float dashRecoveryTime = 0.32f;
     float dashSpeed = dashDist / (dashActiveTime + dashIframeTime);
 	float speedPDashDown = 0.25f * speedPlayer; // slow down player speed during recovering from dash
+    Vec2 playerDashPosOverlay = { 0.0f, 0.0f };
 
     float speedP_Windup = speedPlayer * 0.3f;
     float speedP_Active = 0.0f;
@@ -481,7 +482,10 @@ int main()
                     }
                     DEFState = Red::DefenseState::DODGING;
                     DTimerDash = 0.0f;
+                    playerDashPosOverlay = playerPos + dashDir * dashDist;
+                    clampPosition(WORLD_W, WORLD_H, PLAYER_SIZE, WORLD_THICK, playerDashPosOverlay);
                 }
+                
             }
             if (DEFState != Red::DefenseState::IDLE && DEFState != Red::DefenseState::BLOCKING) {
                 dashTimer += dt;
@@ -684,7 +688,9 @@ int main()
                 }
 
                 clampPosition(WORLD_W, WORLD_H, ENEMY_SIZE, WORLD_THICK, enm.position);
-                clampOverlapPosition(PLAYER_SIZE, ENEMY_SIZE, playerPos, enm.position);
+                if ((DEFState != Red::DefenseState::IFRAME && DEFState != Red::DefenseState::DODGING) || playerDashPosOverlay.distanceTo(enm.position) < (PLAYER_SIZE / 2.0f + ENEMY_SIZE / 2.0f)) {
+                    clampOverlapPosition(PLAYER_SIZE, ENEMY_SIZE, playerPos, enm.position);
+                }
             }
         }
 
