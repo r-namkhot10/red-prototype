@@ -212,7 +212,7 @@ int main()
     };
 
     Red::AttackState ATKState = Red::AttackState::IDLE;
-    [[maybe_unused]] Red::DefenseState DEFState = Red::DefenseState::IDLE;
+    Red::DefenseState DEFState = Red::DefenseState::IDLE;
 
     struct Enemy {
         struct EnemyState {
@@ -374,7 +374,7 @@ int main()
             "***How to Play***\n"
             "WASD - Move\n"
             "J - Attack\n"
-            "Space - Cancel an attack that hasn't hit anything yet\n"
+            "Space - Dodge (also cancels an attack that hasn't hit yet)\n"
             "Q - Quit\n\n\n"
             "Press Enter to start...",
             40, 120, 40, BLACK);

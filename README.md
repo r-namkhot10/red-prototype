@@ -1,11 +1,14 @@
 # Red Prototype
 
-Red Prototype is a prototype game made to test a special mechanic that will be the signature of the full game. So far, 3 of the 9 planned parts are finished, and the special mechanic is not in these first 3 parts yet. The game is written in C++ with raylib.
+Red Prototype is a prototype game made to test a special mechanic that will be the signature of the full game. So far, 4 of the 9 planned parts are finished, and the special mechanic is not in these first 4 parts yet. The game is written in C++ with raylib.
 
 ## Features
 
 - Attack and defeat the two enemies in the game. Defeated enemies disappear.
 - Cancel your attack, as long as it hasn't hit an enemy yet and no more than 0.3 seconds have passed.
+- Dodge with `Space`: a quick dash of 3 times your body size, toward the direction you are holding, or backward if you are not holding a direction. If your attack can still be cancelled, the same press cancels it and dodges right away when a dodge is ready.
+- For a short moment in the middle of the dodge (0.15 seconds), enemy strikes can't hit you.
+- You can dodge through an enemy if the dash carries your whole body past it. Otherwise, you stop at the enemy without passing through.
 - Each enemy has its own role. For now, each one walks a fixed patrol route and repeats it over and over.
 - Enemy awareness: an enemy notices you when (1) you hit it, or (2) you step into its vision cone.
 - When an enemy notices you, it turns to face you and warns you before it strikes: it shakes, then flashes red.
@@ -24,7 +27,7 @@ Requires a C++20 compiler (tested with Visual Studio 2026). The project uses [ra
 - `Enter` - Start the game
 - `W` `A` `S` `D` - Move up / left / down / right
 - `J` - Attack
-- `Space` - Cancel an attack
+- `Space` - Dodge (also cancels an attack that hasn't hit yet)
 - `Q` - Quit
 
 ## Technical Highlights
