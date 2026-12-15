@@ -156,6 +156,7 @@ int main()
 	Vec2 lockedFacingDir(0.0f, 0.0f);
     Vec2 playerPos(WORLD_W / 2.0f, WORLD_H / 2.0f);
     float HPPlayer = 100.0f;
+    float sanityPlayer = 100.0f;
     float speedPlayer = 300.0f;
     float timer = 0.0f;
 
@@ -809,15 +810,16 @@ int main()
                 DrawLineEx(Vector2{ playerPos.x, playerPos.y }, Vector2{ playerEndPos.x, playerEndPos.y }, (PLAYER_SIZE / 10.0f), BLACK);
             }
             DrawText(TextFormat("HP: %.0f", HPPlayer), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 20), 20, BLACK);
+            DrawText(TextFormat("Sanity: %.0f", sanityPlayer), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 40), 20, BLACK);
 
             if (DEFState == Red::DefenseState::DODGING) {
-                DrawText(TextFormat("Dashing"), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 40), 20, BLUE);
+                DrawText(TextFormat("Dashing"), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 60), 20, BLUE);
             }
             else if (DEFState == Red::DefenseState::IFRAME) {
-                DrawText(TextFormat("I-Frame"), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 40), 20, BLUE);
+                DrawText(TextFormat("I-Frame"), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 60), 20, BLUE);
             }
             else if (DEFState == Red::DefenseState::RECOVERY) {
-                DrawText(TextFormat("Recovery"), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 40), 20, BLUE);
+                DrawText(TextFormat("Recovery"), (int)(playerPos.x - (float)PLAYER_SIZE / 2.0f), (int)(playerPos.y - (float)PLAYER_SIZE / 2.0f - 60), 20, BLUE);
             }
 
             EndMode2D();
