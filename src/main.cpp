@@ -289,6 +289,7 @@ int main()
         float shakeTime = AlertWindupTime + WindupTime;
         float shakeRate = maxShakeScale / shakeTime;
 
+        bool isPlayerInRange = false;
         bool isPlayerInEnemyVision = false;
         bool isPlayerAttackable = false;
         float activeVisionHalfAngle = 0.0f;
@@ -301,6 +302,13 @@ int main()
         float checkVisionDistance2 = 0.0f;
         float shake = 0.0f;
         Color EnemyColor = baseColor;
+
+        bool SANdecPlayerInRange = false;
+        bool SANdecIsPlayerInEnemyVision = false;
+        float SANPDistInRange = 165.0f;
+        float SANdecPInRange = 1.0f;
+        float SANdecPInEnemyVision = 2.5f;
+        float SANdecPlayer = 0.0f;
 
         std::vector<Colume> MovePartColume;
         size_t currentRow = 0;
@@ -524,11 +532,14 @@ int main()
                 enm.activeVisionHalfAngle = enm.AlertedHalfAngle;
             }
 
-            bool isPlayerInRange = playerPos.distanceTo(enm.position) <= enm.Viewingdistance;
+            enm.isPlayerInRange = playerPos.distanceTo(enm.position) <= enm.Viewingdistance;
             float angleToPlayer = getSignedAngleToTargetDeg(enm.facingdir, enm.position, playerPos);
             float fabsAngleToPlayer = std::fabs(angleToPlayer);
             bool isPlayerInFrontRange = fabsAngleToPlayer <= enm.activeVisionHalfAngle;
-            enm.isPlayerInEnemyVision = isPlayerInRange && isPlayerInFrontRange;
+            enm.isPlayerInEnemyVision = enm.isPlayerInRange && isPlayerInFrontRange;
+
+            enm.SANdecPlayerInRange = playerPos.distanceTo(enm.position) <= enm.SANPDistInRange;
+            enm.SANdecIsPlayerInEnemyVision = enm.SANdecPlayerInRange && isPlayerInFrontRange;
 
             Vec2 enmDirToPlayer = (playerPos - enm.position);
             float enmDistToPlayer = enmDirToPlayer.length();
@@ -538,6 +549,7 @@ int main()
 
             if (enm.health > 0) {
                 if (!enm.Alerted) {
+                    
                     if (enm.Act == Enemy::EnemyState::Act::RETURN) {
                         Vec2 enmBAPosTarget = enm.BeforeAlertedDir + enm.position;
                         if (turnTowardTarget(enm.facingdir, enm.position, enmBAPosTarget, enm.turnDegreesPerSecond, dt)) {
@@ -664,7 +676,7 @@ int main()
                         }
                     }
 
-                    if (!isPlayerInRange) {
+                    if (!enm.isPlayerInRange) {
                         enm.forgetTime += dt;
                         if (enm.forgetTime >= enm.forgetPlayertime) {
                             enm.Alerted = false;
@@ -692,6 +704,21 @@ int main()
                 if ((DEFState != Red::DefenseState::IFRAME && DEFState != Red::DefenseState::DODGING) || playerDashPosOverlay.distanceTo(enm.position) < (PLAYER_SIZE / 2.0f + ENEMY_SIZE / 2.0f)) {
                     clampOverlapPosition(PLAYER_SIZE, ENEMY_SIZE, playerPos, enm.position);
                 }
+
+				if (enm.SANdecPlayerInRange) {
+					enm.SANdecPlayer = std::max(enm.SANdecPlayer, enm.SANdecPInRange);
+				}
+				if (enm.SANdecIsPlayerInEnemyVision) {
+					enm.SANdecPlayer = std::max(enm.SANdecPlayer, enm.SANdecPInEnemyVision);
+				}
+				if (sanityPlayer > 0.0f) {
+					sanityPlayer -= enm.SANdecPlayer * dt;
+					enm.SANdecPlayer = 0.0f;
+				}
+				if (sanityPlayer <= 0.0f) {
+					sanityPlayer = 0.0f;
+					enm.SANdecPlayer = 0.0f;
+				}
             }
         }
 
