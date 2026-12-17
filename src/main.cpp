@@ -157,6 +157,8 @@ int main()
     Vec2 playerPos(WORLD_W / 2.0f, WORLD_H / 2.0f);
     float HPPlayer = 100.0f;
     float sanityPlayer = 100.0f;
+    float sanityDecBeingSeen = 2.5f;
+    float sanityDecEnemyIsNearby = 1.0f;
     float speedPlayer = 300.0f;
     float timer = 0.0f;
 
@@ -306,9 +308,6 @@ int main()
         bool SANdecPlayerInRange = false;
         bool SANdecIsPlayerInEnemyVision = false;
         float SANPDistInRange = 165.0f;
-        float SANdecPInRange = 1.0f;
-        float SANdecPInEnemyVision = 2.5f;
-        float SANdecPlayer = 0.0f;
 
         std::vector<Colume> MovePartColume;
         size_t currentRow = 0;
@@ -526,6 +525,9 @@ int main()
 
         if (IsKeyDown(KEY_Q)) break;
 
+        int enemiesSanDecPlayerInRange = 0;
+        int enemiesSanDecIsPlayerInEnemyVision = 0;
+
         for ( Enemy &enm : enemies ) {
             enm.activeVisionHalfAngle = enm.visionHalfAngle;
             if (enm.Alerted) {
@@ -705,21 +707,30 @@ int main()
                     clampOverlapPosition(PLAYER_SIZE, ENEMY_SIZE, playerPos, enm.position);
                 }
 
-				if (enm.SANdecPlayerInRange) {
-					enm.SANdecPlayer = std::max(enm.SANdecPlayer, enm.SANdecPInRange);
-				}
-				if (enm.SANdecIsPlayerInEnemyVision) {
-					enm.SANdecPlayer = std::max(enm.SANdecPlayer, enm.SANdecPInEnemyVision);
-				}
-				if (sanityPlayer > 0.0f) {
-					sanityPlayer -= enm.SANdecPlayer * dt;
-					enm.SANdecPlayer = 0.0f;
-				}
-				if (sanityPlayer <= 0.0f) {
-					sanityPlayer = 0.0f;
-					enm.SANdecPlayer = 0.0f;
+                if (enm.SANdecIsPlayerInEnemyVision) {
+                    ++enemiesSanDecIsPlayerInEnemyVision;
+                }
+				else if (enm.SANdecPlayerInRange) {
+                    ++enemiesSanDecPlayerInRange;
 				}
             }
+        }
+
+        float sumSanityDec = 0.0f;
+        float halfSanityDivision = 1.0f;
+
+        for (int i = 0; i < enemiesSanDecIsPlayerInEnemyVision; ++i) {
+            sumSanityDec += sanityDecBeingSeen * halfSanityDivision;
+            halfSanityDivision *= 0.5f;
+        }
+        for (int i = 0; i < enemiesSanDecPlayerInRange; ++i) {
+            sumSanityDec += sanityDecEnemyIsNearby * halfSanityDivision;
+            halfSanityDivision *= 0.5f;
+        }
+
+        sanityPlayer -= sumSanityDec * dt;
+        if (sanityPlayer < 0) {
+            sanityPlayer = 0;
         }
 
         clampPosition(WORLD_W, WORLD_H, PLAYER_SIZE, WORLD_THICK, playerPos);
