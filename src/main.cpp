@@ -159,6 +159,7 @@ int main()
     float sanityPlayer = 100.0f;
     float sanityDecBeingSeen = 2.5f;
     float sanityDecEnemyIsNearby = 1.0f;
+    float sanityDecGetDamage = 20.0f;
     float speedPlayer = 300.0f;
     float timer = 0.0f;
 
@@ -699,6 +700,7 @@ int main()
 
                 if (DEFState != Red::DefenseState::IFRAME && enm.Act == Enemy::EnemyState::Act::ACTIVE && enm.isPlayerAttackable && !enm.swingHitPlayer && HPPlayer > 0) {
                     HPPlayer -= enm.atkDamage;
+                    sanityPlayer -= sanityDecGetDamage;
                     enm.swingHitPlayer = true;
                 }
 
