@@ -156,12 +156,15 @@ int main()
 	Vec2 lockedFacingDir(0.0f, 0.0f);
     Vec2 playerPos(WORLD_W / 2.0f, WORLD_H / 2.0f);
     float HPPlayer = 100.0f;
+    float speedPlayer = 300.0f;
+    float timer = 0.0f;
+
+    //Sanity
     float sanityPlayer = 100.0f;
     float sanityDecBeingSeen = 2.5f;
     float sanityDecEnemyIsNearby = 1.0f;
     float sanityDecGetDamage = 20.0f;
-    float speedPlayer = 300.0f;
-    float timer = 0.0f;
+    float sanityDecKillEnemy = 12.5f;
 
     //ATK
     float attackReach = 80.0f;
@@ -731,9 +734,6 @@ int main()
         }
 
         sanityPlayer -= sumSanityDec * dt;
-        if (sanityPlayer < 0) {
-            sanityPlayer = 0;
-        }
 
         clampPosition(WORLD_W, WORLD_H, PLAYER_SIZE, WORLD_THICK, playerPos);
         Color PlayerColor = RED;
@@ -749,6 +749,9 @@ int main()
                 enm.health -= attackDamage;
                 enm.playerSwingHitEnemy = true;
                 enm.wasHitByPlayer = true;
+                if (enm.health <= 0) {
+                    sanityPlayer -= sanityDecKillEnemy;
+                }
             }
 
             if (enm.health <= 0 && enm.Act != Enemy::EnemyState::Act::IDLE) {
@@ -791,6 +794,10 @@ int main()
             }
 
             enm.shake = sin(enm.shakeTimer * 60) * enm.shakeScale;
+        }
+
+        if (sanityPlayer < 0) {
+            sanityPlayer = 0;
         }
 
         if (HPPlayer <= 0) {
