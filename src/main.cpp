@@ -155,9 +155,16 @@ int main()
     Vec2 dashDir(0.0f, 0.0f);
 	Vec2 lockedFacingDir(0.0f, 0.0f);
     Vec2 playerPos(WORLD_W / 2.0f, WORLD_H / 2.0f);
-    float HPPlayer = 100.0f;
     float speedPlayer = 300.0f;
     float timer = 0.0f;
+
+    //HP
+    float HPPlayer = 100.0f;
+
+    bool isHP70OrLess = false;
+    bool isHP50OrLess = false;
+    bool isHP30OrLess = false;
+    bool isHP10OrLess = false;
 
     //Sanity
     float sanityPlayer = 100.0f;
@@ -176,7 +183,11 @@ int main()
     float RecoveryTime = 0.30f;
     float CancelTimeFrame = 0.3f;
 
-    //Dash
+    float speedP_Windup = speedPlayer * 0.3f;
+    float speedP_Active = 0.0f;
+    float speedP_Recovery = speedPlayer * 0.5f;
+
+    //Dash or Speed
     float dashDist = (float)PLAYER_SIZE * 3.0f;
     float dashTimer = 0.0f;
 	float DTimerDash = 1000.0f;
@@ -186,10 +197,6 @@ int main()
     float dashSpeed = dashDist / (dashActiveTime + dashIframeTime);
 	float speedPDashDown = 0.25f * speedPlayer; // slow down player speed during recovering from dash
     Vec2 playerDashPosOverlay = { 0.0f, 0.0f };
-
-    float speedP_Windup = speedPlayer * 0.3f;
-    float speedP_Active = 0.0f;
-    float speedP_Recovery = speedPlayer * 0.5f;
 
     float DTimer = WindupTime + ActiveTime + RecoveryTime;
 
@@ -398,6 +405,31 @@ int main()
         float dt = GetFrameTime();
         float speedPT = speedPlayer;
 
+        if (HPPlayer <= 70) {
+            isHP70OrLess = true;
+        }
+        else {
+            isHP70OrLess = false;
+        }
+        if (HPPlayer <= 50) {
+            isHP50OrLess = true;
+        }
+        else {
+            isHP50OrLess = false;
+        }
+        if (HPPlayer <= 30) {
+            isHP30OrLess = true;
+        }
+        else {
+            isHP30OrLess = false;
+        }
+        if (HPPlayer <= 10) {
+            isHP10OrLess = true;
+        }
+        else {
+            isHP10OrLess = false;
+        }
+
         if (state == GameState::PLAYING) {
             timer += dt;
 
@@ -426,7 +458,7 @@ int main()
             if (DEFState != Red::DefenseState::DODGING && DEFState != Red::DefenseState::IFRAME) {
                 playerPos = playerPos + dir * speedPT * dt;
             }
-
+                
             if (ATKState == Red::AttackState::IDLE) {
                 if (dir.length() > 0.0f) {
                     playerfacingDir = dir;
