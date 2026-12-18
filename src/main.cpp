@@ -166,6 +166,10 @@ int main()
     bool isHP30OrLess = false;
     bool isHP10OrLess = false;
 
+    bool playerColorChange = false;
+    float timerFlash = 0.0f;
+    float timeGetDamageFlash = 0.15f;
+
     //Sanity
     float sanityPlayer = 100.0f;
     float sanityDecBeingSeen = 2.5f;
@@ -737,6 +741,12 @@ int main()
                     HPPlayer -= enm.atkDamage;
                     sanityPlayer -= sanityDecGetDamage;
                     enm.swingHitPlayer = true;
+                    if (playerColorChange) {
+                        timerFlash = 0.0f;
+                    }
+                    else {
+                        playerColorChange = true;
+                    }
                 }
 
                 clampPosition(WORLD_W, WORLD_H, ENEMY_SIZE, WORLD_THICK, enm.position);
@@ -809,10 +819,6 @@ int main()
                 enm.EnemyColor = GREEN;
             }
 
-            if (enm.Act == Enemy::EnemyState::Act::ACTIVE && enm.isPlayerAttackable && enm.swingHitPlayer) {
-                PlayerColor = LIGHTGRAY;
-            }
-
             if (enm.Act == Enemy::EnemyState::Act::WINDUP || enm.Act == Enemy::EnemyState::Act::ALERTWINDP) {
                 enm.shakeScale += enm.shakeRate * dt;
                 enm.shakeTimer += dt;
@@ -826,6 +832,17 @@ int main()
             }
 
             enm.shake = sin(enm.shakeTimer * 60) * enm.shakeScale;
+        }
+
+        if (playerColorChange) {
+            if (timerFlash < timeGetDamageFlash) {
+                PlayerColor = LIGHTGRAY;
+                timerFlash += dt;
+            }
+            else {
+                playerColorChange = false;
+                timerFlash = 0.0f;
+            }
         }
 
         if (sanityPlayer < 0) {
