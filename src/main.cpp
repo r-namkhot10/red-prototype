@@ -182,10 +182,10 @@ int main()
     float ActiveTime = 0.08f;
     float RecoveryTime = 0.30f;
     float CancelTimeFrame = 0.3f;
-
-    float speedP_Windup = speedPlayer * 0.3f;
+    //(SpeedDec)
+    float speedP_Windup = 0.3f;
     float speedP_Active = 0.0f;
-    float speedP_Recovery = speedPlayer * 0.5f;
+    float speedP_Recovery = 0.5f;
 
     //Dash or Speed
     float dashDist = (float)PLAYER_SIZE * 3.0f;
@@ -195,7 +195,7 @@ int main()
     float dashIframeTime = 0.15f;
     float dashRecoveryTime = 0.32f;
     float dashSpeed = dashDist / (dashActiveTime + dashIframeTime);
-	float speedPDashDown = 0.25f * speedPlayer; // slow down player speed during recovering from dash
+    float speedP_DashDown = 0.25f;// slow down player speed during recovering from dash
     Vec2 playerDashPosOverlay = { 0.0f, 0.0f };
 
     float DTimer = WindupTime + ActiveTime + RecoveryTime;
@@ -430,21 +430,21 @@ int main()
             isHP10OrLess = false;
         }
 
+        if (ATKState == Red::AttackState::WINDUP) {
+            speedPT *= speedP_Windup;
+        }
+        else if (ATKState == Red::AttackState::ACTIVE) {
+            speedPT *= speedP_Active;
+        }
+        else if (ATKState == Red::AttackState::RECOVERY) {
+            speedPT *= speedP_Recovery;
+        }
+        if (DEFState == Red::DefenseState::RECOVERY) {
+            speedPT = std::min(speedPT, speedPlayer * speedP_DashDown);
+        }
+
         if (state == GameState::PLAYING) {
             timer += dt;
-
-            if (ATKState == Red::AttackState::WINDUP) {
-                speedPT = speedP_Windup;
-            }
-            else if (ATKState == Red::AttackState::ACTIVE) {
-                speedPT = speedP_Active;
-            }
-            else if (ATKState == Red::AttackState::RECOVERY) {
-                speedPT = speedP_Recovery;
-            }
-            if (DEFState == Red::DefenseState::RECOVERY) {
-                speedPT = std::min(speedPT, speedPDashDown);
-            }
 
             Vec2 dir(0.0f, 0.0f);
 
