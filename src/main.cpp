@@ -306,6 +306,9 @@ int main()
         float shakeTime = AlertWindupTime + WindupTime;
         float shakeRate = maxShakeScale / shakeTime;
 
+        bool ColorChange = false;
+        float timerFlash = 0.0f;
+
         bool isPlayerInRange = false;
         bool isPlayerInEnemyVision = false;
         bool isPlayerAttackable = false;
@@ -794,6 +797,12 @@ int main()
                 if (enm.health <= 0) {
                     sanityPlayer -= sanityDecKillEnemy;
                 }
+                if (enm.ColorChange) {
+                    enm.timerFlash = 0.0f;
+                }
+                else {
+                    enm.ColorChange = true;
+                }
             }
 
             if (enm.health <= 0 && enm.Act != Enemy::EnemyState::Act::IDLE) {
@@ -815,8 +824,15 @@ int main()
                 enm.EnemyColor = RED;
             }
 
-            if (ATKState == Red::AttackState::ACTIVE && isEnemyAttackable) {
-                enm.EnemyColor = GREEN;
+            if (enm.ColorChange) {
+                if (enm.timerFlash < timeGetDamageFlash) {
+                    enm.EnemyColor = GREEN;
+                    enm.timerFlash += dt;
+                }
+                else {
+                    enm.ColorChange = false;
+                    enm.timerFlash = 0.0f;
+                }
             }
 
             if (enm.Act == Enemy::EnemyState::Act::WINDUP || enm.Act == Enemy::EnemyState::Act::ALERTWINDP) {
